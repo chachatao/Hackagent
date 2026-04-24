@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HealthIntel Agent Design — Mind Map</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/markmap-view@0.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/markmap-lib@0.17"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #f0f4f8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  #toolbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    background: #0a2540; color: #fff;
+    padding: 10px 20px; display: flex; align-items: center; gap: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  #toolbar h1 { font-size: 15px; font-weight: 700; flex: 1; }
+  #toolbar span { font-size: 12px; color: #94a3b8; }
+  #toolbar button {
+    background: #1e3a5f; border: none; color: #fff; padding: 5px 14px;
+    border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
+    transition: background 0.15s;
+  }
+  #toolbar button:hover { background: #0097d6; }
+  #mm { width: 100vw; height: 100vh; padding-top: 44px; }
+  svg { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <h1>HealthIntel — Privacy-Preserving Agent Design</h1>
+  <span>Scroll to zoom · Drag to pan</span>
+  <button onclick="mm.fit()">Fit</button>
+</div>
+<div id="mm"><svg id="mindmap"></svg></div>
+
+<script>
+const { Transformer } = window.markmap;
+const { Markmap, loadCSS, loadJS } = window.markmap;
+
+const markdown = `
+# HealthIntel Agent Design
+
+## 1 · Core Background
+
+### Core Limitation
+- Cannot directly access raw clinic visit data
+- Raw patient records must remain on-site
+
+### Solution
+- Deploy the Agent **locally** at the clinic
+- All data processing happens inside the clinic
+- **No raw data leaves the premises**
+
+## 2 · Four Core Design Requirements
+
+### Medical Professionalism
+- Agent must carry professional medical knowledge
+- Ensure consistent logic across diseases, prescriptions & medications
+- Prevent clinically implausible outputs
+
+### Unified Data Format
+- Different clinics use inconsistent data expressions
+- Python regex / rule-based mapping is insufficient
+- LLM normalises terminology end-to-end
+
+### Re-identification Risk Prevention
+- Rare diseases create small-sample cohorts
+- Small cohorts can leak patient identity
+- Statistical suppression + synthetic generation applied
+
+### Data Privacy Compliance
+- Must comply with Greater Toronto Area clinic policies
+- Aligns with PIPEDA / PHIPA requirements
+- Raw data transmission is strictly prohibited
+
+## 3 · Core Technical Solution
+
+### RAG + Medical LLM
+- **R**etrieval-**A**ugmented **G**eneration pipeline
+- Paired with a medical-specific Large Language Model
+- Knowledge base: clinical guidelines, drug formularies, ICD codes
+
+### Why This Stack?
+- Satisfies professionalism — grounded in medical literature
+- Ensures unification — consistent normalisation rules
+- Preserves privacy — runs fully offline / locally
+- Eliminates re-identification — no rare-disease raw counts exported
+
+## 4 · Linear Implementation Process
+
+### Step 1 · Model Selection
+- Evaluate open-source medical-customised LLMs
+- Criteria: licence, performance on clinical NLP benchmarks
+- Candidates: BioMistral, MedAlpaca, ClinicalBERT variants
+
+### Step 2 · Model Training
+- Ingest medical literature & clinical guidelines
+- Load medication standards & drug interaction tables
+- Build custom condition → ICD mapping tables
+- Apply privacy filters to exclude identifiable fields
+
+### Step 3 · Local Unification
+- Run trained LLM entirely on-site (no cloud calls)
+- Normalise diagnosis text, medication names, dosage units
+- Output a clean, schema-consistent dataset
+
+### Step 4 · Statistical Analysis
+- Python extracts feature distributions
+- Compute prevalence rates, age/gender breakdowns
+- Aggregate city-level cohort statistics
+
+### Step 5 · Generation & Verification
+- LLM generates synthetic patient records from statistics
+- Clinical logic checks: plausible age–condition–medication combos
+- Differential privacy budget applied before any export
+
+## 5 · Final Goal
+
+### Generated Dataset Properties
+- **Rational** — clinically plausible records
+- **Unified** — consistent schema across all clinics
+- **Secure** — no raw identifiable data ever exported
+- **Compliant** — meets GTA clinic & Canadian privacy law
+
+### Core Value
+- Enables population health management at scale
+- Zero privacy leakage or policy violation
+- Reusable pipeline for any clinic in the network
+`;
+
+const transformer = new Transformer();
+const { root, features } = transformer.transform(markdown.trim());
+const { styles, scripts } = transformer.getUsedAssets(features);
+if (styles) loadCSS(styles);
+if (scripts) loadJS(scripts, { getMarkmap: () => window.markmap });
+
+const mm = Markmap.create('#mindmap', {
+  maxWidth: 280,
+  colorFreezeLevel: 2,
+  duration: 400,
+  paddingX: 16,
+  spacingVertical: 8,
+  spacingHorizontal: 60,
+  autoFit: true,
+}, root);
+
+window.mm = mm;
+</script>
+</body>
+</html>

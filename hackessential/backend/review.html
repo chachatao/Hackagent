@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Southlake Health — Data Review</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#f0f4f8; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+
+header {
+  background:#0a2540; color:#fff; padding:16px 32px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+header h1 { font-size:17px; font-weight:700; }
+header .sub { font-size:12px; color:#94a3b8; }
+.stat-chip {
+  background:#1e3a5f; padding:6px 16px; border-radius:20px;
+  font-size:13px; color:#fff; display:flex; gap:8px; align-items:center;
+}
+.stat-chip span { color:#0097d6; font-weight:700; font-size:16px; }
+
+main { max-width:900px; margin:32px auto; padding:0 20px; }
+
+.section-title { font-size:13px; font-weight:700; color:#0a2540; margin-bottom:16px; }
+
+.empty { text-align:center; padding:60px; color:#94a3b8; font-size:14px; }
+
+.card {
+  background:#fff; border-radius:12px; border:1px solid #e2e8f0;
+  padding:20px 24px; margin-bottom:12px;
+  display:flex; align-items:center; gap:16px;
+}
+.card-icon { font-size:24px; flex-shrink:0; }
+.card-info { flex:1; }
+.card-name { font-size:14px; font-weight:700; color:#0a2540; margin-bottom:4px; }
+.card-meta { font-size:12px; color:#64748b; }
+.card-btns { display:flex; gap:8px; flex-shrink:0; }
+
+button {
+  padding:8px 18px; border-radius:8px; font-size:13px; font-weight:600;
+  cursor:pointer; border:none; transition:background .15s;
+}
+.btn-preview { background:#f1f5f9; color:#0a2540; border:1px solid #e2e8f0; }
+.btn-preview:hover { background:#e2e8f0; }
+.btn-approve { background:#22c55e; color:#fff; }
+.btn-approve:hover { background:#16a34a; }
+.btn-reject  { background:#ef4444; color:#fff; }
+.btn-reject:hover  { background:#dc2626; }
+.btn-approve:disabled, .btn-reject:disabled { opacity:.5; cursor:not-allowed; }
+
+.toast {
+  position:fixed; bottom:24px; right:24px; padding:12px 20px;
+  border-radius:10px; font-size:13px; font-weight:600; color:#fff;
+  opacity:0; transition:opacity .3s; pointer-events:none;
+}
+.toast.show { opacity:1; }
+.toast.ok  { background:#22c55e; }
+.toast.err { background:#ef4444; }
+
+/* Preview modal */
+.overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; display:none; align-items:center; justify-content:center; }
+.overlay.open { display:flex; }
+.modal { background:#fff; border-radius:16px; padding:24px; max-width:90vw; max-height:80vh; overflow:auto; }
+.modal h3 { font-size:15px; font-weight:700; margin-bottom:16px; }
+table { border-collapse:collapse; font-size:12px; white-space:nowrap; }
+th { background:#f8fafc; padding:6px 12px; text-align:left; border:1px solid #e2e8f0; font-weight:600; color:#475569; }
+td { padding:5px 12px; border:1px solid #e2e8f0; color:#0a2540; }
+tr:nth-child(even) td { background:#f8fafc; }
+.modal-close { float:right; background:none; border:none; font-size:18px; cursor:pointer; color:#94a3b8; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Southlake Health — Data Review Portal</h1>
+    <div class="sub">Review and approve synthetic patient data uploads</div>
+  </div>
+  <div class="stat-chip">
+    Total patients in dataset: <span id="totalPatients">—</span>
+    &nbsp;·&nbsp; Pending: <span id="pendingCount">—</span>
+  </div>
+</header>
+
+<main>
+  <div class="section-title">Pending Review</div>
+  <div id="fileList"><div class="empty">Loading...</div></div>
+</main>
+
+<!-- Preview modal -->
+<div class="overlay" id="previewOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closePreview()">✕</button>
+    <h3 id="previewTitle">Preview</h3>
+    <div id="previewContent"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'http://localhost:8000';
+
+async function loadStats() {
+  try {
+    const res = await fetch(`${API}/api/stats`);
+    const data = await res.json();
+    document.getElementById('totalPatients').textContent = data.total_patients.toLocaleString();
+    document.getElementById('pendingCount').textContent = data.pending_files;
+  } catch(e) {
+    document.getElementById('totalPatients').textContent = 'Backend offline';
+  }
+}
+
+async function loadFiles() {
+  try {
+    const res = await fetch(`${API}/api/pending`);
+    const files = await res.json();
+    const el = document.getElementById('fileList');
+    if (!files.length) {
+      el.innerHTML = '<div class="empty">No files pending review 🎉</div>';
+      return;
+    }
+    el.innerHTML = files.map(f => `
+      <div class="card" id="card-${CSS.escape(f.filename)}">
+        <div class="card-icon">📄</div>
+        <div class="card-info">
+          <div class="card-name">${f.filename}</div>
+          <div class="card-meta">${f.rows.toLocaleString()} records · Uploaded ${f.created}</div>
+        </div>
+        <div class="card-btns">
+          <button class="btn-preview" onclick="preview('${f.filename}')">Preview</button>
+          <button class="btn-approve" onclick="approve('${f.filename}', this)">✅ Approve</button>
+          <button class="btn-reject"  onclick="reject('${f.filename}', this)">❌ Reject</button>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) {
+    document.getElementById('fileList').innerHTML =
+      '<div class="empty">Cannot reach backend — is it running on port 8000?</div>';
+  }
+}
+
+async function approve(filename, btn) {
+  btn.disabled = true;
+  btn.textContent = '⏳ Merging...';
+  btn.closest('.card').querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const res = await fetch(`${API}/api/approve/${encodeURIComponent(filename)}`, {method:'POST'});
+    const data = await res.json();
+    showToast(`✅ Merged ${data.merged} records — total now ${data.total.toLocaleString()}`, 'ok');
+    await loadStats();
+    await loadFiles();
+  } catch(e) {
+    showToast(`❌ Error: ${e.message}`, 'err');
+    btn.disabled = false;
+    btn.textContent = '✅ Approve';
+  }
+}
+
+async function reject(filename, btn) {
+  if (!confirm(`Reject and delete "${filename}"?`)) return;
+  btn.disabled = true;
+  try {
+    await fetch(`${API}/api/reject/${encodeURIComponent(filename)}`, {method:'POST'});
+    showToast(`🗑 ${filename} rejected`, 'ok');
+    await loadStats();
+    await loadFiles();
+  } catch(e) {
+    showToast(`❌ Error: ${e.message}`, 'err');
+    btn.disabled = false;
+  }
+}
+
+async function preview(filename) {
+  document.getElementById('previewTitle').textContent = filename;
+  document.getElementById('previewContent').innerHTML = 'Loading...';
+  document.getElementById('previewOverlay').classList.add('open');
+  try {
+    const res = await fetch(`${API}/api/preview/${encodeURIComponent(filename)}`);
+    const data = await res.json();
+    const cols = data.columns;
+    const rows = data.rows;
+    const th = cols.map(c => `<th>${c}</th>`).join('');
+    const trs = rows.map(r =>
+      `<tr>${cols.map(c => `<td>${r[c] ?? ''}</td>`).join('')}</tr>`
+    ).join('');
+    document.getElementById('previewContent').innerHTML =
+      `<table><thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table>`;
+  } catch(e) {
+    document.getElementById('previewContent').innerHTML = `Error: ${e.message}`;
+  }
+}
+
+function closePreview() {
+  document.getElementById('previewOverlay').classList.remove('open');
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// Init
+loadStats();
+loadFiles();
+</script>
+</body>
+</html>

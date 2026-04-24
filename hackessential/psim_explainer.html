@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSIM Stratification & Anonymization — How It Works</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #060d1f;
+    color: #e2e8f0;
+    min-height: 100vh;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    background: linear-gradient(135deg, #0a1628 0%, #0d2045 50%, #0a1628 100%);
+    border-bottom: 1px solid rgba(0,151,214,.25);
+    padding: 56px 48px 48px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(0,151,214,.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #0097d6;
+    background: rgba(0,151,214,.12);
+    border: 1px solid rgba(0,151,214,.3);
+    padding: 4px 14px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-size: 38px;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.15;
+    margin-bottom: 14px;
+    letter-spacing: -0.5px;
+  }
+  .hero h1 span { color: #0097d6; }
+  .hero p {
+    font-size: 16px;
+    color: #94a3b8;
+    max-width: 600px;
+    margin: 0 auto;
+    line-height: 1.7;
+  }
+  .step5-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 28px;
+    background: rgba(0,151,214,.1);
+    border: 1px solid rgba(0,151,214,.25);
+    padding: 8px 20px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #7dd3fc;
+  }
+  .step5-badge span { font-size: 16px; }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 1100px; margin: 0 auto; padding: 48px 32px; }
+  .section { margin-bottom: 56px; }
+  .section-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: #0097d6;
+    margin-bottom: 10px;
+  }
+  .section-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-bottom: 8px;
+  }
+  .section-sub {
+    font-size: 14px;
+    color: #64748b;
+    margin-bottom: 28px;
+    line-height: 1.6;
+  }
+
+  /* ── PIPELINE FLOW ── */
+  .pipeline-flow {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    background: #0d1a2e;
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .pf-step {
+    flex: 1;
+    padding: 24px 20px;
+    position: relative;
+    border-right: 1px solid rgba(255,255,255,.06);
+    transition: background .2s;
+  }
+  .pf-step:last-child { border-right: none; }
+  .pf-step:hover { background: rgba(255,255,255,.03); }
+  .pf-arrow {
+    position: absolute;
+    right: -12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    background: #0a1628;
+    border: 1px solid rgba(0,151,214,.3);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: #0097d6;
+    z-index: 2;
+  }
+  .pf-num {
+    font-size: 10px;
+    font-weight: 800;
+    color: #0097d6;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .pf-icon { font-size: 24px; margin-bottom: 10px; }
+  .pf-title { font-size: 13px; font-weight: 700; color: #f1f5f9; margin-bottom: 5px; }
+  .pf-desc { font-size: 11.5px; color: #64748b; line-height: 1.6; }
+
+  /* ── TWO PHASES ── */
+  .phases { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .phase-card {
+    background: #0d1a2e;
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 14px;
+    padding: 24px;
+  }
+  .phase-card.phase-a { border-top: 3px solid #0097d6; }
+  .phase-card.phase-b { border-top: 3px solid #8b5cf6; }
+  .phase-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .phase-badge {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 8px;
+    letter-spacing: 1px;
+  }
+  .phase-a .phase-badge { background: rgba(0,151,214,.15); color: #38bdf8; }
+  .phase-b .phase-badge { background: rgba(139,92,246,.15); color: #a78bfa; }
+  .phase-name { font-size: 15px; font-weight: 700; color: #f1f5f9; }
+  .phase-steps { display: flex; flex-direction: column; gap: 10px; }
+  .phase-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    background: rgba(255,255,255,.03);
+    border-radius: 9px;
+    border: 1px solid rgba(255,255,255,.05);
+  }
+  .ps-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .phase-a .ps-num { background: rgba(0,151,214,.2); color: #38bdf8; }
+  .phase-b .ps-num { background: rgba(139,92,246,.2); color: #a78bfa; }
+  .ps-body {}
+  .ps-title { font-size: 12.5px; font-weight: 700; color: #e2e8f0; margin-bottom: 3px; }
+  .ps-desc { font-size: 11.5px; color: #64748b; line-height: 1.55; }
+  .ps-code {
+    display: inline-block;
+    margin-top: 5px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 10.5px;
+    background: rgba(0,0,0,.4);
+    border: 1px solid rgba(255,255,255,.08);
+    padding: 2px 7px;
+    border-radius: 5px;
+    color: #67e8f9;
+  }
+
+  /* ── SEGMENT TABLE ── */
+  .seg-grid { display: flex; flex-direction: column; gap: 10px; }
+  .seg-row {
+    display: grid;
+    grid-template-columns: 90px 160px 1fr;
+    gap: 16px;
+    align-items: center;
+    padding: 16px 20px;
+    background: #0d1a2e;
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 12px;
+    border-left: 4px solid transparent;
+    transition: transform .15s, background .15s;
+  }
+  .seg-row:hover { transform: translateX(4px); background: #0f1f36; }
+  .seg-4 { border-left-color: #ef4444; }
+  .seg-3a { border-left-color: #f97316; }
+  .seg-3b { border-left-color: #f59e0b; }
+  .seg-2a { border-left-color: #3b82f6; }
+  .seg-2b { border-left-color: #8b5cf6; }
+  .seg-1 { border-left-color: #22c55e; }
+  .seg-badge {
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    font-family: 'SF Mono', monospace;
+  }
+  .seg-4 .seg-badge { color: #ef4444; }
+  .seg-3a .seg-badge { color: #f97316; }
+  .seg-3b .seg-badge { color: #f59e0b; }
+  .seg-2a .seg-badge { color: #3b82f6; }
+  .seg-2b .seg-badge { color: #8b5cf6; }
+  .seg-1 .seg-badge { color: #22c55e; }
+  .seg-label { font-size: 13px; font-weight: 700; color: #f1f5f9; }
+  .seg-sublabel { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .seg-keywords { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kw {
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.08);
+    color: #94a3b8;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+  }
+
+  /* ── SHUFFLE VISUAL ── */
+  .shuffle-demo {
+    background: #0d1a2e;
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 14px;
+    padding: 28px;
+  }
+  .sd-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  .sd-cols { display: grid; grid-template-columns: 1fr 60px 1fr; gap: 16px; align-items: center; }
+  .sd-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .sd-table th {
+    text-align: left;
+    padding: 6px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #475569;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .sd-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+    color: #cbd5e1;
+    font-family: 'SF Mono', monospace;
+    font-size: 11.5px;
+  }
+  .sd-table tr:last-child td { border-bottom: none; }
+  .td-fixed { color: #64748b !important; }
+  .td-shuffled { color: #34d399 !important; font-weight: 600; }
+  .td-orig { color: #f87171 !important; }
+  .sd-arrow { text-align: center; font-size: 24px; color: #0097d6; }
+  .sd-legend {
+    display: flex;
+    gap: 20px;
+    margin-top: 16px;
+    justify-content: center;
+  }
+  .sd-leg-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #64748b; }
+  .sd-leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── BUCKET NAMING ── */
+  .bucket-anatomy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin: 28px 0;
+  }
+  .ba-part {
+    padding: 16px 28px;
+    text-align: center;
+    background: #0d1a2e;
+    border: 1px solid rgba(255,255,255,.08);
+  }
+  .ba-part:first-child { border-radius: 12px 0 0 12px; }
+  .ba-part:last-child { border-radius: 0 12px 12px 0; }
+  .ba-sep {
+    font-size: 24px;
+    color: #475569;
+    padding: 0 2px;
+    background: #0d1a2e;
+    border-top: 1px solid rgba(255,255,255,.08);
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    display: flex;
+    align-items: center;
+  }
+  .ba-val { font-size: 28px; font-weight: 900; font-family: 'SF Mono', monospace; }
+  .ba-part:first-child .ba-val { color: #f97316; }
+  .ba-part:last-child .ba-val { color: #38bdf8; }
+  .ba-desc { font-size: 11px; color: #64748b; margin-top: 5px; }
+
+  .bucket-examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .bucket-pill {
+    font-family: 'SF Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 1px solid;
+  }
+  .bp-4  { background: rgba(239,68,68,.1);  color: #ef4444; border-color: rgba(239,68,68,.3); }
+  .bp-3a { background: rgba(249,115,22,.1); color: #f97316; border-color: rgba(249,115,22,.3); }
+  .bp-3b { background: rgba(245,158,11,.1); color: #f59e0b; border-color: rgba(245,158,11,.3); }
+  .bp-2a { background: rgba(59,130,246,.1); color: #60a5fa; border-color: rgba(59,130,246,.3); }
+  .bp-2b { background: rgba(139,92,246,.1); color: #a78bfa; border-color: rgba(139,92,246,.3); }
+  .bp-1  { background: rgba(34,197,94,.1);  color: #4ade80; border-color: rgba(34,197,94,.3); }
+
+  /* ── PRIVACY GUARANTEE ── */
+  .guarantee-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .guarantee-card {
+    background: #0d1a2e;
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 12px;
+    padding: 22px 20px;
+    text-align: center;
+  }
+  .gc-icon { font-size: 30px; margin-bottom: 12px; }
+  .gc-title { font-size: 13px; font-weight: 700; color: #f1f5f9; margin-bottom: 7px; }
+  .gc-desc { font-size: 12px; color: #64748b; line-height: 1.6; }
+
+  /* ── SINGLETON WARNING ── */
+  .warning-box {
+    background: rgba(245,158,11,.07);
+    border: 1px solid rgba(245,158,11,.25);
+    border-left: 4px solid #f59e0b;
+    border-radius: 10px;
+    padding: 16px 20px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-top: 20px;
+  }
+  .wb-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+  .wb-title { font-size: 13px; font-weight: 700; color: #fbbf24; margin-bottom: 5px; }
+  .wb-desc { font-size: 12px; color: #92400e; line-height: 1.6; color: #a16207; }
+
+  /* ── FOOTER ── */
+  .footer {
+    border-top: 1px solid rgba(255,255,255,.06);
+    padding: 24px 32px;
+    text-align: center;
+    font-size: 12px;
+    color: #334155;
+  }
+  .footer strong { color: #475569; }
+
+  /* ── DIVIDER ── */
+  hr { border: none; border-top: 1px solid rgba(255,255,255,.06); margin: 56px 0; }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-tag">PulsePoint · HealthIntel</div>
+  <h1>PSIM Stratification<br><span>&</span> Anonymization</h1>
+  <p>How we protect individual patient identity while preserving statistical integrity of the dataset — step 5 of the processing pipeline.</p>
+  <div class="step5-badge">
+    <span>🔐</span> Pipeline Step 5 — PSIM Stratification & Anonymization
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- SECTION 1: FULL PIPELINE FLOW -->
+  <div class="section">
+    <div class="section-label">Overview</div>
+    <div class="section-title">Where Step 5 Sits in the Pipeline</div>
+    <div class="section-sub">Data flows through 6 sequential steps. PSIM runs after all clinical corrections are locked in.</div>
+
+    <div class="pipeline-flow">
+      <div class="pf-step">
+        <div class="pf-num">Step 1</div>
+        <div class="pf-icon">📤</div>
+        <div class="pf-title">File Upload</div>
+        <div class="pf-desc">Parse CSV, validate schema, count rows</div>
+        <div class="pf-arrow">→</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num">Step 2</div>
+        <div class="pf-icon">🔍</div>
+        <div class="pf-title">Data Quality</div>
+        <div class="pf-desc">Detect missing fields, anomalies, generate fix suggestions</div>
+        <div class="pf-arrow">→</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num">Step 3</div>
+        <div class="pf-icon">🏷️</div>
+        <div class="pf-title">Terminology</div>
+        <div class="pf-desc">Map diagnosis & drug names to ICD-10 / RxNorm standards</div>
+        <div class="pf-arrow">→</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num">Step 4</div>
+        <div class="pf-icon">📊</div>
+        <div class="pf-title">Statistics</div>
+        <div class="pf-desc">Demographics, age distribution, condition prevalence</div>
+        <div class="pf-arrow">→</div>
+      </div>
+      <div class="pf-step" style="border-left: 2px solid rgba(0,151,214,.4); background: rgba(0,151,214,.05);">
+        <div class="pf-num" style="color:#38bdf8">Step 5 ← HERE</div>
+        <div class="pf-icon">🔐</div>
+        <div class="pf-title" style="color:#7dd3fc">PSIM Anonymization</div>
+        <div class="pf-desc" style="color:#0e7490">Bucket by risk, shuffle demographics, add noise</div>
+        <div class="pf-arrow">→</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num">Step 6</div>
+        <div class="pf-icon">📈</div>
+        <div class="pf-title">Fidelity Report</div>
+        <div class="pf-desc">Verify statistical patterns are preserved vs. original</div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 2: TWO PHASES -->
+  <div class="section">
+    <div class="section-label">Architecture</div>
+    <div class="section-title">Step 5 Splits Into Two Sub-Phases</div>
+    <div class="section-sub">Phase A prepares and checks; Phase B executes. This split lets the user review re-identification risks before committing.</div>
+
+    <div class="phases">
+      <div class="phase-card phase-a">
+        <div class="phase-header">
+          <div class="phase-badge">5A · PREPARE</div>
+          <div class="phase-name">Stratify & Risk Check</div>
+        </div>
+        <div class="phase-steps">
+          <div class="phase-step">
+            <div class="ps-num">1</div>
+            <div class="ps-body">
+              <div class="ps-title">PII Strip</div>
+              <div class="ps-desc">Remove name, ID, and unstructured free-text columns before any processing begins. Only clinical columns are kept.</div>
+              <div class="ps-code">_strip_pii_extract_city(df)</div>
+            </div>
+          </div>
+          <div class="phase-step">
+            <div class="ps-num">2</div>
+            <div class="ps-body">
+              <div class="ps-title">PSIM Bucket Assignment</div>
+              <div class="ps-desc">Every patient's <em>condition</em> field is matched against a priority-ordered keyword ruleset. Each patient receives a <strong>segment</strong> (severity) and <strong>category</strong> (disease type).</div>
+              <div class="ps-code">assign_buckets(df, cond_col)</div>
+            </div>
+          </div>
+          <div class="phase-step">
+            <div class="ps-num">3</div>
+            <div class="ps-body">
+              <div class="ps-title">Singleton Detection</div>
+              <div class="ps-desc">Buckets with only 1 patient cannot be shuffled — their demographics would be unchanged and remain linkable. These are flagged as <strong>at-risk</strong> and shown to the user before continuing.</div>
+              <div class="ps-code">at_risk = [b for b,n in counts if n &lt; 2]</div>
+            </div>
+          </div>
+          <div class="phase-step">
+            <div class="ps-num">4</div>
+            <div class="ps-body">
+              <div class="ps-title">User Confirmation Modal</div>
+              <div class="ps-desc">Pipeline pauses. Frontend shows bucket distribution, at-risk patients, and dropped columns. User must explicitly approve before synthesis runs.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="phase-card phase-b">
+        <div class="phase-header">
+          <div class="phase-badge">5B · EXECUTE</div>
+          <div class="phase-name">Synthesize & Validate</div>
+        </div>
+        <div class="phase-steps">
+          <div class="phase-step">
+            <div class="ps-num">1</div>
+            <div class="ps-body">
+              <div class="ps-title">Within-Bucket Shuffle</div>
+              <div class="ps-desc">For each PSIM bucket, <code style="color:#a78bfa">age</code> and <code style="color:#a78bfa">gender</code> are independently permuted among patients in that bucket. All other fields stay attached to their original row.</div>
+              <div class="ps-code">shuffle_within_buckets(df_b)</div>
+            </div>
+          </div>
+          <div class="phase-step">
+            <div class="ps-num">2</div>
+            <div class="ps-body">
+              <div class="ps-title">Noise Injection</div>
+              <div class="ps-desc">Additional jitter is layered on top of the shuffle to prevent reverse-engineering via distribution analysis. Two fields are targeted independently:</div>
+              <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="ps-code">age</span>
+                  <span style="font-size:11.5px;color:#64748b">Random integer drawn from <strong style="color:#a78bfa">[-2, +2]</strong> years, clipped to [0, 100]</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="ps-code">visit_date</span>
+                  <span style="font-size:11.5px;color:#64748b">Random offset drawn from <strong style="color:#a78bfa">[-7, +7]</strong> days per row; rows with invalid dates are left unchanged</span>
+                </div>
+              </div>
+              <div class="ps-code" style="margin-top:8px">add_noise(df) → np.random.randint(-7, 8, size=len(df))</div>
+            </div>
+          </div>
+          <div class="phase-step">
+            <div class="ps-num">3</div>
+            <div class="ps-body">
+              <div class="ps-title">Duplicate Resolution</div>
+              <div class="ps-desc">Internal duplicates within synthetic output are resolved. Any rows that exactly match the original dataset are re-shuffled or broken to guarantee no 1-to-1 re-identification is possible.</div>
+              <div class="ps-code">_resolve_internal_dups() → _break_cross_dups()</div>
+            </div>
+          </div>
+          <div class="phase-step">
+            <div class="ps-num">4</div>
+            <div class="ps-body">
+              <div class="ps-title">Clean Export</div>
+              <div class="ps-desc">PSIM metadata columns (<code style="color:#a78bfa">psim_segment</code>, <code style="color:#a78bfa">psim_bucket</code>) are dropped. The output looks like a normal clinical dataset with no trace of the anonymization mechanism.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="warning-box">
+      <div class="wb-icon">⚠️</div>
+      <div>
+        <div class="wb-title">Singleton Bucket Risk</div>
+        <div class="wb-desc">If a bucket contains only one patient (e.g., the only person with "lung cancer" in the dataset), their demographics cannot be shuffled with anyone else. Their age and gender remain unchanged in the output — meaning they could potentially be re-identified by combining disease + demographics. These cases are explicitly flagged to the operator before synthesis proceeds.</div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 3: SEGMENT TABLE -->
+  <div class="section">
+    <div class="section-label">Classification Rules</div>
+    <div class="section-title">PSIM Segment Hierarchy</div>
+    <div class="section-sub">Rules are evaluated in priority order — highest severity first. The first matching keyword wins. Unmatched patients default to Segment 1 (Healthy).</div>
+
+    <div class="seg-grid">
+      <div class="seg-row seg-4">
+        <div class="seg-badge">4</div>
+        <div>
+          <div class="seg-label">Palliative / End-Stage</div>
+          <div class="seg-sublabel">Highest severity</div>
+        </div>
+        <div class="seg-keywords">
+          <span class="kw">lung cancer</span><span class="kw">metastatic</span><span class="kw">end-stage heart</span><span class="kw">end-stage renal</span><span class="kw">advanced alzheimer</span><span class="kw">palliative</span>
+        </div>
+      </div>
+      <div class="seg-row seg-3a">
+        <div class="seg-badge">3A</div>
+        <div>
+          <div class="seg-label">Advanced Physical</div>
+          <div class="seg-sublabel">Serious chronic illness</div>
+        </div>
+        <div class="seg-keywords">
+          <span class="kw">heart failure</span><span class="kw">coronary artery disease</span><span class="kw">atrial fibrillation - persistent</span><span class="kw">stroke</span><span class="kw">alzheimer</span><span class="kw">parkinson</span><span class="kw">breast cancer</span><span class="kw">ckd stage 3/4</span><span class="kw">lymphoma</span>
+        </div>
+      </div>
+      <div class="seg-row seg-3b">
+        <div class="seg-badge">3B</div>
+        <div>
+          <div class="seg-label">Advanced Mental</div>
+          <div class="seg-sublabel">Severe psychiatric conditions</div>
+        </div>
+        <div class="seg-keywords">
+          <span class="kw">major depressive disorder</span><span class="kw">bipolar</span>
+        </div>
+      </div>
+      <div class="seg-row seg-2a">
+        <div class="seg-badge">2A</div>
+        <div>
+          <div class="seg-label">Early Physical Chronic</div>
+          <div class="seg-sublabel">Managed long-term conditions</div>
+        </div>
+        <div class="seg-keywords">
+          <span class="kw">hypertension</span><span class="kw">type 2 diabetes</span><span class="kw">hyperlipidemia</span><span class="kw">obesity</span><span class="kw">asthma</span><span class="kw">copd</span><span class="kw">hypothyroidism</span><span class="kw">osteoarthritis</span><span class="kw">ckd stage 1/2</span>
+        </div>
+      </div>
+      <div class="seg-row seg-2b">
+        <div class="seg-badge">2B</div>
+        <div>
+          <div class="seg-label">Early Mental Health</div>
+          <div class="seg-sublabel">Common psychiatric presentations</div>
+        </div>
+        <div class="seg-keywords">
+          <span class="kw">anxiety</span><span class="kw">depression</span><span class="kw">ptsd</span><span class="kw">panic disorder</span><span class="kw">social anxiety</span><span class="kw">ocd</span>
+        </div>
+      </div>
+      <div class="seg-row seg-1">
+        <div class="seg-badge">1</div>
+        <div>
+          <div class="seg-label">Prevention / Healthy</div>
+          <div class="seg-sublabel">Default — no match above</div>
+        </div>
+        <div class="seg-keywords">
+          <span class="kw">no chronic</span><span class="kw">preventive</span><span class="kw">obesity risk</span><span class="kw">prediabetes</span><span class="kw">(no keyword match)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 4: BUCKET NAMING -->
+  <div class="section">
+    <div class="section-label">Bucket Format</div>
+    <div class="section-title">How a Bucket Name Is Constructed</div>
+    <div class="section-sub">Every patient gets a two-part bucket label used to group them for the shuffle step.</div>
+
+    <div class="bucket-anatomy">
+      <div class="ba-part">
+        <div class="ba-val">3A</div>
+        <div class="ba-desc">Segment<br>(severity level)</div>
+      </div>
+      <div class="ba-sep">—</div>
+      <div class="ba-part">
+        <div class="ba-val">cardiovascular</div>
+        <div class="ba-desc">Category<br>(disease type)</div>
+      </div>
+    </div>
+
+    <div class="bucket-examples">
+      <span class="bucket-pill bp-4">4-cancer</span>
+      <span class="bucket-pill bp-4">4-cardiovascular</span>
+      <span class="bucket-pill bp-3a">3A-cardiovascular</span>
+      <span class="bucket-pill bp-3a">3A-neurological</span>
+      <span class="bucket-pill bp-3a">3A-renal</span>
+      <span class="bucket-pill bp-3b">3B-mood</span>
+      <span class="bucket-pill bp-2a">2A-metabolic</span>
+      <span class="bucket-pill bp-2a">2A-cardiovascular</span>
+      <span class="bucket-pill bp-2a">2A-respiratory</span>
+      <span class="bucket-pill bp-2b">2B-anxiety</span>
+      <span class="bucket-pill bp-2b">2B-mood</span>
+      <span class="bucket-pill bp-1">1-healthy</span>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 5: SHUFFLE VISUAL -->
+  <div class="section">
+    <div class="section-label">Core Mechanism</div>
+    <div class="section-title">Shuffle + Noise — Step by Step</div>
+    <div class="section-sub">Two operations run in sequence. First, age and gender are shuffled within each bucket. Then independent random jitter is added to age (±2 yrs) and visit_date (±7 days). Condition, medication, and city are never touched.</div>
+
+    <div class="shuffle-demo">
+      <div class="sd-title">Example — Bucket: 2A-cardiovascular (4 patients)</div>
+      <!-- Shuffle step -->
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#475569;margin-bottom:12px">Phase 1 — Within-Bucket Shuffle (age &amp; gender)</div>
+      <div class="sd-cols">
+        <div>
+          <table class="sd-table">
+            <thead>
+              <tr><th>Age</th><th>Gender</th><th>Condition</th><th>Medication</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="td-orig">62</td><td class="td-orig">M</td>
+                <td class="td-fixed">Hypertension</td><td class="td-fixed">Lisinopril</td>
+              </tr>
+              <tr>
+                <td class="td-orig">55</td><td class="td-orig">F</td>
+                <td class="td-fixed">Hypertension</td><td class="td-fixed">Amlodipine</td>
+              </tr>
+              <tr>
+                <td class="td-orig">71</td><td class="td-orig">M</td>
+                <td class="td-fixed">Hyperlipidemia</td><td class="td-fixed">Atorvastatin</td>
+              </tr>
+              <tr>
+                <td class="td-orig">48</td><td class="td-orig">F</td>
+                <td class="td-fixed">Hyperlipidemia</td><td class="td-fixed">Rosuvastatin</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="text-align:center;margin-top:10px;font-size:11px;color:#475569;font-weight:700">ORIGINAL</div>
+        </div>
+        <div class="sd-arrow">→</div>
+        <div>
+          <table class="sd-table">
+            <thead>
+              <tr><th>Age</th><th>Gender</th><th>Condition</th><th>Medication</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="td-shuffled">48</td><td class="td-shuffled">F</td>
+                <td class="td-fixed">Hypertension</td><td class="td-fixed">Lisinopril</td>
+              </tr>
+              <tr>
+                <td class="td-shuffled">71</td><td class="td-shuffled">M</td>
+                <td class="td-fixed">Hypertension</td><td class="td-fixed">Amlodipine</td>
+              </tr>
+              <tr>
+                <td class="td-shuffled">55</td><td class="td-shuffled">F</td>
+                <td class="td-fixed">Hyperlipidemia</td><td class="td-fixed">Atorvastatin</td>
+              </tr>
+              <tr>
+                <td class="td-shuffled">62</td><td class="td-shuffled">M</td>
+                <td class="td-fixed">Hyperlipidemia</td><td class="td-fixed">Rosuvastatin</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="text-align:center;margin-top:10px;font-size:11px;color:#475569;font-weight:700">AFTER SHUFFLE</div>
+        </div>
+      </div>
+
+      <!-- Noise step -->
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#475569;margin:24px 0 12px">Phase 2 — Noise Injection (age ± 2 yrs &amp; visit_date ± 7 days)</div>
+      <div class="sd-cols">
+        <div>
+          <table class="sd-table">
+            <thead>
+              <tr><th>Age</th><th>Visit Date</th><th>Condition</th><th>Medication</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="td-orig">48</td><td class="td-orig">2025-03-10</td>
+                <td class="td-fixed">Hypertension</td><td class="td-fixed">Lisinopril</td>
+              </tr>
+              <tr>
+                <td class="td-orig">71</td><td class="td-orig">2025-05-22</td>
+                <td class="td-fixed">Hypertension</td><td class="td-fixed">Amlodipine</td>
+              </tr>
+              <tr>
+                <td class="td-orig">55</td><td class="td-orig">2025-01-08</td>
+                <td class="td-fixed">Hyperlipidemia</td><td class="td-fixed">Atorvastatin</td>
+              </tr>
+              <tr>
+                <td class="td-orig">62</td><td class="td-orig">2025-07-15</td>
+                <td class="td-fixed">Hyperlipidemia</td><td class="td-fixed">Rosuvastatin</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="text-align:center;margin-top:10px;font-size:11px;color:#475569;font-weight:700">AFTER SHUFFLE</div>
+        </div>
+        <div class="sd-arrow">→</div>
+        <div>
+          <table class="sd-table">
+            <thead>
+              <tr><th>Age</th><th>Visit Date</th><th>Condition</th><th>Medication</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="td-shuffled">49 <span style="font-size:9px;color:#6ee7b7">(+1)</span></td>
+                <td class="td-shuffled">2025-03-14 <span style="font-size:9px;color:#6ee7b7">(+4d)</span></td>
+                <td class="td-fixed">Hypertension</td><td class="td-fixed">Lisinopril</td>
+              </tr>
+              <tr>
+                <td class="td-shuffled">70 <span style="font-size:9px;color:#6ee7b7">(-1)</span></td>
+                <td class="td-shuffled">2025-05-17 <span style="font-size:9px;color:#6ee7b7">(-5d)</span></td>
+                <td class="td-fixed">Hypertension</td><td class="td-fixed">Amlodipine</td>
+              </tr>
+              <tr>
+                <td class="td-shuffled">57 <span style="font-size:9px;color:#6ee7b7">(+2)</span></td>
+                <td class="td-shuffled">2025-01-13 <span style="font-size:9px;color:#6ee7b7">(+5d)</span></td>
+                <td class="td-fixed">Hyperlipidemia</td><td class="td-fixed">Atorvastatin</td>
+              </tr>
+              <tr>
+                <td class="td-shuffled">61 <span style="font-size:9px;color:#6ee7b7">(-1)</span></td>
+                <td class="td-shuffled">2025-07-09 <span style="font-size:9px;color:#6ee7b7">(-6d)</span></td>
+                <td class="td-fixed">Hyperlipidemia</td><td class="td-fixed">Rosuvastatin</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="text-align:center;margin-top:10px;font-size:11px;color:#475569;font-weight:700">FINAL SYNTHETIC</div>
+        </div>
+      </div>
+
+      <div class="sd-legend">
+        <div class="sd-leg-item"><div class="sd-leg-dot" style="background:#f87171"></div> Pre-noise values</div>
+        <div class="sd-leg-item"><div class="sd-leg-dot" style="background:#34d399"></div> Noised values (shuffled + jittered)</div>
+        <div class="sd-leg-item"><div class="sd-leg-dot" style="background:#475569"></div> Clinical data (unchanged throughout)</div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- SECTION 6: PRIVACY GUARANTEES -->
+  <div class="section">
+    <div class="section-label">Privacy Properties</div>
+    <div class="section-title">What This Approach Guarantees</div>
+    <div class="section-sub">Three properties hold simultaneously in the synthetic output.</div>
+
+    <div class="guarantee-grid">
+      <div class="guarantee-card">
+        <div class="gc-icon">🔀</div>
+        <div class="gc-title">No Direct Re-identification</div>
+        <div class="gc-desc">Age and gender are no longer linked to the individual who had a given condition. You cannot say "the 62-year-old male had hypertension" because his demographics may now appear on a different row.</div>
+      </div>
+      <div class="guarantee-card">
+        <div class="gc-icon">📐</div>
+        <div class="gc-title">Distribution Preserved</div>
+        <div class="gc-desc">Within each disease segment, the age distribution and gender ratio are statistically identical between original and synthetic. Population-level analytics yield the same results.</div>
+      </div>
+      <div class="guarantee-card">
+        <div class="gc-icon">🏥</div>
+        <div class="gc-title">Clinical Integrity Intact</div>
+        <div class="gc-desc">Condition–medication pairings are never broken. A patient on Atorvastatin for Hyperlipidemia remains on Atorvastatin for Hyperlipidemia — only their demographic profile changes.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <strong>PulsePoint · HealthIntel</strong> — PSIM Stratification & Anonymization Technical Reference &nbsp;·&nbsp; Internal Use Only
+</div>
+
+</body>
+</html>
